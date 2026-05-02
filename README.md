@@ -129,15 +129,35 @@ Then navigate to `notebooks/` and open:
 - **Scaling**: StandardScaler applied to ensure consistent model input
 - **No Data Leakage**: SMOTE applied ONLY on training set; test set remains untouched
 
-## Screenshots
+## Screenshots and Outputs
 
-_Add screenshots here:_
+### Model Performance Visualizations
 
-- Dashboard overview (Streamlit app)
-- Confusion matrix heatmap
-- ROC and PR-AUC curves
-- Live prediction example
-- Class distribution before/after SMOTE
+#### ROC-AUC Curve
+
+![ROC Curve](outputs/roc_curve.png)
+
+#### Confusion Matrix
+
+![Confusion Matrix](outputs/confusion_matrix.png)
+
+#### Feature Importance
+
+![Feature Importance](outputs/feature_importance.png)
+
+### Data Distribution Analysis
+
+#### Class Distribution
+
+![Class Distribution](outputs/class_distribution.png)
+
+#### Amount Distribution
+
+![Amount Distribution](outputs/amount_distribution.png)
+
+#### Hourly Fraud Patterns
+
+![Hourly Fraud](outputs/hourly_fraud.png)
 
 ## Key Concepts
 

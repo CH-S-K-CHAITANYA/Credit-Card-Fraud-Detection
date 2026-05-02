@@ -54,7 +54,7 @@ models/*.h5
 models/*.pth
 
 # Outputs
-outputs/
+
 *.txt
 *.log
 

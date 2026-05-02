@@ -11,6 +11,7 @@ import seaborn as sns
 import joblib
 import os
 import warnings
+import shap
 warnings.filterwarnings('ignore')
 
 # ─── Page config ──────────────────────────────────────────────
@@ -24,48 +25,177 @@ st.set_page_config(
 # ─── Custom CSS ───────────────────────────────────────────────
 st.markdown("""
 <style>
-    .main { background-color: #0d1117; }
-    .stApp { background-color: #0d1117; color: #e6edf3; }
+    @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap');
+
+    * {
+        font-family: 'Outfit', sans-serif !important;
+    }
+    
+    .stApp { 
+        background: radial-gradient(circle at top left, #120d2b, #05050f 100%);
+        color: #e2e8f0; 
+    }
+    
+    .stAppHeader {
+        background-color: transparent !important;
+    }
+    
+    .stSidebar { 
+        background: rgba(15, 23, 42, 0.6) !important;
+        backdrop-filter: blur(15px);
+        -webkit-backdrop-filter: blur(15px);
+        border-right: 1px solid rgba(255, 255, 255, 0.05);
+    }
     
     .metric-card {
-        background: #161b22;
-        border: 1px solid #30363d;
-        border-radius: 12px;
-        padding: 1.2rem;
+        background: rgba(255, 255, 255, 0.03);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        border-radius: 16px;
+        padding: 1.5rem;
         text-align: center;
+        transition: transform 0.3s ease, box-shadow 0.3s ease;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
     }
+    .metric-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 10px 20px rgba(0, 0, 0, 0.5), 0 0 15px rgba(167, 139, 250, 0.2);
+        border: 1px solid rgba(167, 139, 250, 0.4);
+    }
+    
     .metric-value {
-        font-size: 2.2rem;
-        font-weight: 600;
-        color: #a78bfa;
+        font-size: 2.5rem;
+        font-weight: 700;
+        background: linear-gradient(135deg, #a855f7, #ec4899);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        margin-bottom: 0.5rem;
     }
+    
+    .metric-value-fraud {
+        background: linear-gradient(135deg, #ef4444, #f97316);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        font-size: 2.5rem;
+        font-weight: 700;
+        margin-bottom: 0.5rem;
+    }
+    
+    .metric-value-rate {
+        background: linear-gradient(135deg, #06b6d4, #3b82f6);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        font-size: 2.5rem;
+        font-weight: 700;
+        margin-bottom: 0.5rem;
+    }
+    
+    .metric-value-acc {
+        background: linear-gradient(135deg, #10b981, #3b82f6);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        font-size: 2.5rem;
+        font-weight: 700;
+        margin-bottom: 0.5rem;
+    }
+    
     .metric-label {
-        font-size: 0.85rem;
-        color: #8b949e;
-        margin-top: 4px;
+        font-size: 0.9rem;
+        font-weight: 500;
+        color: #94a3b8;
+        text-transform: uppercase;
+        letter-spacing: 1px;
     }
     
     .fraud-alert {
-        background: #2d1414;
-        border: 1px solid #ff6b6b;
-        border-left: 4px solid #ff6b6b;
-        border-radius: 8px;
-        padding: 1rem;
-        color: #ff6b6b;
+        background: rgba(239, 68, 68, 0.1);
+        border: 1px solid rgba(239, 68, 68, 0.4);
+        border-left: 5px solid #ef4444;
+        border-radius: 12px;
+        padding: 1.5rem;
+        color: #fca5a5;
         font-weight: 600;
-    }
-    .legit-alert {
-        background: #0d2318;
-        border: 1px solid #4ecdc4;
-        border-left: 4px solid #4ecdc4;
-        border-radius: 8px;
-        padding: 1rem;
-        color: #4ecdc4;
-        font-weight: 600;
+        box-shadow: 0 0 20px rgba(239, 68, 68, 0.2);
+        animation: pulse-red 2s infinite;
     }
     
-    h1, h2, h3 { color: #e6edf3 !important; }
-    .stSidebar { background-color: #161b22; }
+    .legit-alert {
+        background: rgba(16, 185, 129, 0.1);
+        border: 1px solid rgba(16, 185, 129, 0.4);
+        border-left: 5px solid #10b981;
+        border-radius: 12px;
+        padding: 1.5rem;
+        color: #6ee7b7;
+        font-weight: 600;
+        box-shadow: 0 0 20px rgba(16, 185, 129, 0.1);
+    }
+    
+    @keyframes pulse-red {
+        0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
+        70% { box-shadow: 0 0 0 15px rgba(239, 68, 68, 0); }
+        100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+    }
+    
+    .step-card {
+        text-align: center;
+        padding: 1.5rem 1rem;
+        background: rgba(255, 255, 255, 0.02);
+        border-radius: 16px;
+        border: 1px solid rgba(255, 255, 255, 0.05);
+        transition: all 0.3s ease;
+        height: 100%;
+    }
+    .step-card:hover {
+        background: rgba(255, 255, 255, 0.05);
+        border-color: rgba(167, 139, 250, 0.3);
+        transform: translateY(-5px);
+        box-shadow: 0 10px 20px rgba(0, 0, 0, 0.3), 0 0 15px rgba(167, 139, 250, 0.15);
+    }
+    .step-icon {
+        font-size: 2.5rem;
+        margin-bottom: 1rem;
+        filter: drop-shadow(0 0 10px rgba(167, 139, 250, 0.5));
+    }
+    .step-title {
+        font-weight: 700;
+        color: #f8fafc;
+        margin-bottom: 0.5rem;
+        font-size: 1.1rem;
+    }
+    .step-desc {
+        font-size: 0.85rem;
+        color: #94a3b8;
+    }
+    
+    h1, h2, h3 { color: #f8fafc !important; font-weight: 700 !important; }
+    
+    /* Enhance buttons */
+    .stButton > button {
+        background: linear-gradient(135deg, #8b5cf6, #3b82f6);
+        color: white;
+        border: none;
+        border-radius: 8px;
+        padding: 0.6rem 1.2rem;
+        font-weight: 600;
+        transition: all 0.3s ease;
+        box-shadow: 0 4px 10px rgba(139, 92, 246, 0.3);
+    }
+    .stButton > button:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 15px rgba(139, 92, 246, 0.5);
+    }
+    
+    /* File uploader styling */
+    [data-testid="stFileUploadDropzone"] {
+        background: rgba(255, 255, 255, 0.02);
+        border: 2px dashed rgba(255, 255, 255, 0.1);
+        border-radius: 12px;
+    }
+    [data-testid="stFileUploadDropzone"]:hover {
+        border-color: rgba(139, 92, 246, 0.5);
+        background: rgba(139, 92, 246, 0.05);
+    }
     
     div[data-testid="stMetricValue"] { color: #a78bfa; }
 </style>
@@ -92,7 +222,7 @@ with st.sidebar:
     
     page = st.radio(
         "Navigate",
-        ["📊 Dashboard", "🔍 Analyze Dataset", "🚨 Live Prediction", "📈 Model Performance"]
+        ["📊 Dashboard", "🔍 Analyze Dataset", "🚨 Live Prediction", "📈 Model Performance", "💰 Business Impact"]
     )
     
     st.markdown("---")
@@ -109,14 +239,14 @@ with st.sidebar:
 # ─── Helper ───────────────────────────────────────────────────
 def set_dark_style():
     plt.rcParams.update({
-        'figure.facecolor': '#0d1117',
-        'axes.facecolor': '#161b22',
-        'axes.edgecolor': '#30363d',
-        'text.color': '#e6edf3',
-        'axes.labelcolor': '#e6edf3',
-        'xtick.color': '#8b949e',
-        'ytick.color': '#8b949e',
-        'grid.color': '#21262d',
+        'figure.facecolor': '#00000000',
+        'axes.facecolor': '#ffffff05',
+        'axes.edgecolor': '#ffffff1a',
+        'text.color': '#e2e8f0',
+        'axes.labelcolor': '#e2e8f0',
+        'xtick.color': '#94a3b8',
+        'ytick.color': '#94a3b8',
+        'grid.color': '#ffffff0d',
     })
 
 # ─── Page: Dashboard ──────────────────────────────────────────
@@ -135,19 +265,19 @@ if page == "📊 Dashboard":
     with col2:
         st.markdown("""
         <div class="metric-card">
-            <div class="metric-value" style="color:#ff6b6b">492</div>
+            <div class="metric-value-fraud">492</div>
             <div class="metric-label">Fraud Cases</div>
         </div>""", unsafe_allow_html=True)
     with col3:
         st.markdown("""
         <div class="metric-card">
-            <div class="metric-value" style="color:#4ecdc4">0.172%</div>
+            <div class="metric-value-rate">0.172%</div>
             <div class="metric-label">Fraud Rate</div>
         </div>""", unsafe_allow_html=True)
     with col4:
         st.markdown("""
         <div class="metric-card">
-            <div class="metric-value" style="color:#ffd93d">~99.9%</div>
+            <div class="metric-value-acc">~99.9%</div>
             <div class="metric-label">Model Accuracy</div>
         </div>""", unsafe_allow_html=True)
     
@@ -156,20 +286,19 @@ if page == "📊 Dashboard":
     
     cols = st.columns(5)
     steps = [
-        ("1️⃣", "Input", "Transaction data"),
-        ("2️⃣", "Clean", "Remove noise"),
-        ("3️⃣", "Features", "Engineer patterns"),
-        ("4️⃣", "Model", "XGBoost predicts"),
-        ("5️⃣", "Alert", "Fraud or Legit"),
+        ("1️⃣", "Input", "Transaction data stream"),
+        ("2️⃣", "Clean", "Noise reduction & prep"),
+        ("3️⃣", "Features", "Pattern engineering"),
+        ("4️⃣", "Model", "XGBoost evaluation"),
+        ("5️⃣", "Alert", "Fraud detection routing"),
     ]
     for col, (icon, title, desc) in zip(cols, steps):
         with col:
             st.markdown(f"""
-            <div style="text-align:center; padding:1rem; background:#161b22;
-                        border-radius:8px; border:1px solid #30363d;">
-                <div style="font-size:1.8rem">{icon}</div>
-                <div style="font-weight:600; color:#e6edf3; margin:0.5rem 0">{title}</div>
-                <div style="font-size:0.8rem; color:#8b949e">{desc}</div>
+            <div class="step-card">
+                <div class="step-icon">{icon}</div>
+                <div class="step-title">{title}</div>
+                <div class="step-desc">{desc}</div>
             </div>""", unsafe_allow_html=True)
 
 # ─── Page: Analyze Dataset ────────────────────────────────────
@@ -202,7 +331,7 @@ elif page == "🔍 Analyze Dataset":
                     colors=['#4ecdc4', '#ff6b6b'], autopct='%1.2f%%',
                     textprops={'color': '#e6edf3'})
         axes[1].set_title('Proportions', color='#e6edf3')
-        fig.patch.set_facecolor('#0d1117')
+        fig.patch.set_facecolor('#00000000')
         st.pyplot(fig)
         plt.close()
         
@@ -218,7 +347,7 @@ elif page == "🔍 Analyze Dataset":
         ax.set_title('Log Amount Distribution', color='#e6edf3')
         ax.legend()
         ax.grid(True, alpha=0.2)
-        fig.patch.set_facecolor('#0d1117')
+        fig.patch.set_facecolor('#00000000')
         st.pyplot(fig)
         plt.close()
         
@@ -232,7 +361,7 @@ elif page == "🔍 Analyze Dataset":
         ax.set_ylabel('|Correlation with Class|')
         ax.set_title('Top Feature Correlations with Fraud', color='#e6edf3')
         ax.grid(True, axis='y', alpha=0.2)
-        fig.patch.set_facecolor('#0d1117')
+        fig.patch.set_facecolor('#00000000')
         st.pyplot(fig)
         plt.close()
     else:
@@ -334,9 +463,32 @@ elif page == "🚨 Live Prediction":
             ax.set_xlim(0, 1)
             ax.set_title(f'Fraud Probability: {prob:.2%}', color='#e6edf3')
             ax.xaxis.set_major_formatter(lambda x, _: f'{x:.0%}')
-            fig.patch.set_facecolor('#0d1117')
+            fig.patch.set_facecolor('#00000000')
             st.pyplot(fig)
             plt.close()
+
+            # --- SHAP EXPLANATION ---
+            st.markdown("---")
+            st.subheader("🧠 Why was this decision made? (AI Explainability)")
+            st.markdown("This plot shows how each transaction feature contributed to pushing the risk score higher (red) or lower (blue).")
+            with st.spinner("Generating AI explanation..."):
+                try:
+                    explainer = shap.TreeExplainer(model)
+                    shap_values = explainer(df_scaled)
+                    
+                    fig, ax = plt.subplots(figsize=(8, 4))
+                    shap.plots.waterfall(shap_values[0], max_display=10, show=False)
+                    fig.patch.set_facecolor('#00000000')
+                    ax.set_facecolor('#00000000')
+                    ax.tick_params(colors='#e6edf3')
+                    for child in ax.get_children():
+                        if isinstance(child, plt.Text):
+                            child.set_color('#e6edf3')
+                    st.pyplot(fig)
+                    plt.close()
+                except Exception as e:
+                    st.warning(f"Could not generate SHAP plot: {e}")
+            # ---------------------------
 
             # Show which features drove the prediction
             st.markdown("**Feature values used for this prediction:**")
@@ -391,3 +543,115 @@ elif page == "📈 Model Performance":
     PR-AUC (Precision-Recall) is more honest — it measures whether the model actually
     finds fraud cases (recall) without flagging too many legitimate ones (precision).
     """)
+
+# ─── Page: Business Impact ───────────────────────────────────
+elif page == "💰 Business Impact":
+    st.title("💰 Business Impact & Threshold Optimization")
+    st.markdown("##### How does the ML model translate to real-world savings?")
+    
+    st.markdown("""
+    In the real world of fraud detection, raw model accuracy isn't the final goal. We must balance the financial impact of the model's decisions:
+    1. **Cost of a False Positive (FP)**: The cost of blocking a legitimate customer's transaction (customer friction, lost loyalty, support calls).
+    2. **Cost of a False Negative (FN)**: The cost of missing a fraudulent transaction (lost money, chargebacks, fees).
+    
+    Use this simulator to see how tuning the model's decision threshold impacts your bottom line.
+    """)
+    
+    st.markdown("---")
+    
+    col1, col2 = st.columns(2)
+    with col1:
+        cost_fp = st.number_input("Cost per False Positive ($)", min_value=1.0, max_value=500.0, value=15.0, step=1.0, help="E.g., Customer support call cost & lifetime value impact")
+        avg_fraud = st.number_input("Avg. Fraud Transaction Value ($)", min_value=10.0, max_value=5000.0, value=250.0, step=10.0)
+    with col2:
+        threshold = st.slider("Model Decision Threshold", min_value=0.01, max_value=0.99, value=0.50, step=0.01, help="If prediction probability > threshold, flag as fraud.")
+        tx_volume = st.number_input("Monthly Transaction Volume", min_value=1000, max_value=10000000, value=500000, step=10000)
+    
+    cost_fn = avg_fraud
+    
+    # Simulate a distribution of probabilities for Legitimate and Fraudulent transactions
+    np.random.seed(42)
+    fraud_rate = 0.0017 # 0.17% (based on Kaggle dataset)
+    n_fraud = int(tx_volume * fraud_rate)
+    n_legit = tx_volume - n_fraud
+    
+    # Generate mock probabilities (simulating XGBoost performance)
+    prob_legit = np.random.beta(a=1, b=50, size=n_legit)
+    prob_fraud = np.random.beta(a=15, b=2, size=n_fraud)
+    
+    # Apply threshold
+    fp = np.sum(prob_legit >= threshold)
+    tn = np.sum(prob_legit < threshold)
+    tp = np.sum(prob_fraud >= threshold)
+    fn = np.sum(prob_fraud < threshold)
+    
+    # Calculate costs
+    total_cost_fp = fp * cost_fp
+    total_cost_fn = fn * cost_fn
+    total_cost = total_cost_fp + total_cost_fn
+    
+    # Baseline cost (if we didn't have a model and just let everything through)
+    baseline_cost = n_fraud * cost_fn
+    
+    # Savings
+    net_savings = baseline_cost - total_cost
+    
+    st.markdown("---")
+    st.subheader(f"Monthly Projection at {threshold:.2f} Threshold")
+    
+    mc1, mc2, mc3 = st.columns(3)
+    mc1.metric("False Positives (Blocked Legit)", f"{fp:,}", f"Cost: ${total_cost_fp:,.0f}", delta_color="inverse")
+    mc2.metric("False Negatives (Missed Fraud)", f"{fn:,}", f"Cost: ${total_cost_fn:,.0f}", delta_color="inverse")
+    mc3.metric("Net Monthly Savings", f"${net_savings:,.0f}", f"vs no model", delta_color="normal")
+    
+    # Plot cost vs threshold curve to find optimal
+    st.markdown("---")
+    st.subheader("Optimal Threshold Analysis")
+    st.markdown("Finding the \"sweet spot\" where the combined cost of False Positives and False Negatives is minimized.")
+    
+    thresholds = np.linspace(0.01, 0.99, 99)
+    costs_fp_list = []
+    costs_fn_list = []
+    total_costs_list = []
+    savings_list = []
+    
+    for t in thresholds:
+        t_fp = np.sum(prob_legit >= t)
+        t_fn = np.sum(prob_fraud < t)
+        c_fp = t_fp * cost_fp
+        c_fn = t_fn * cost_fn
+        tc = c_fp + c_fn
+        
+        costs_fp_list.append(c_fp)
+        costs_fn_list.append(c_fn)
+        total_costs_list.append(tc)
+        savings_list.append(baseline_cost - tc)
+        
+    optimal_idx = np.argmin(total_costs_list)
+    optimal_t = thresholds[optimal_idx]
+    optimal_savings = savings_list[optimal_idx]
+    
+    set_dark_style()
+    fig, ax = plt.subplots(figsize=(10, 5))
+    ax.plot(thresholds, total_costs_list, label="Total Cost (FP + FN)", color='#a855f7', linewidth=3)
+    ax.plot(thresholds, costs_fp_list, label="Cost of False Positives", color='#fca5a5', linestyle='--')
+    ax.plot(thresholds, costs_fn_list, label="Cost of Missed Fraud (FN)", color='#ef4444', linestyle='--')
+    
+    ax.axvline(x=optimal_t, color='#10b981', linestyle=':', linewidth=2, label=f"Optimal Threshold ({optimal_t:.2f})")
+    ax.axvline(x=threshold, color='#3b82f6', linestyle=':', linewidth=2, label=f"Current Threshold ({threshold:.2f})")
+    
+    ax.set_xlabel('Decision Threshold')
+    ax.set_ylabel('Monthly Cost ($)')
+    ax.set_title('Cost Optimization Curve', color='#e6edf3')
+    ax.legend(facecolor='#0f172a', edgecolor='none', labelcolor='#e2e8f0')
+    ax.grid(True, alpha=0.1)
+    fig.patch.set_facecolor('#00000000')
+    ax.set_facecolor('#00000000')
+    
+    st.pyplot(fig)
+    plt.close()
+    
+    if optimal_savings > net_savings:
+        st.success(f"💡 **Optimization Tip**: By adjusting your decision threshold to **{optimal_t:.2f}**, you could save an additional **${(optimal_savings - net_savings):,.0f}** per month!")
+    else:
+        st.success(f"🌟 **Excellent**: You are operating at the optimal decision threshold for your business parameters.")

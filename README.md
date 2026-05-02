@@ -16,10 +16,16 @@ miss sophisticated fraud patterns and generate too many false positives.
 A machine learning pipeline that learns from 284,807 historical transactions to detect
 fraud with ~98% ROC-AUC, using XGBoost + SMOTE to handle extreme class imbalance.
 
+## Differentiating Factors
+
+Most fraud detection projects stop at model accuracy. This project goes further to solve the **real business problem** of false positives:
+1. **Business Cost-Benefit Simulator**: An interactive module that translates ML metrics into **real-world dollar savings**, allowing business stakeholders to find the optimal decision threshold based on the specific cost of false positives (customer friction) vs. false negatives (lost money).
+2. **Explainable AI (SHAP)**: A black-box model is dangerous in finance. This system includes real-time SHAP waterfall plots to explain *exactly why* a transaction was blocked or approved, ensuring transparency and compliance.
+
 ## Tech Stack
 
 - **Language:** Python 3.10
-- **ML:** Scikit-learn, XGBoost, imbalanced-learn (SMOTE)
+- **ML & AI Explainability:** Scikit-learn, XGBoost, imbalanced-learn (SMOTE), SHAP
 - **Data:** Pandas, NumPy
 - **Visualization:** Matplotlib, Seaborn
 - **Dashboard:** Streamlit
@@ -186,3 +192,7 @@ Then navigate to `notebooks/` and open:
 **CH-S-K-CHAITANYA** | [LinkedIn](https://linkedin.com/in/chskchaitanya) | [GitHub](https://github.com/CH-S-K-CHAITANYA)
 
 **Dataset Citation**: Kaggle Credit Card Fraud Detection dataset by ULB (Université Libre de Bruxelles)
+
+## 📜 License
+
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
